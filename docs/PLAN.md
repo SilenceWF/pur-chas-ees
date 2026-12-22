@@ -1,7 +1,7 @@
 # pur-chas-ees: plan for the first version (proposal)
 
-Status: proposal, nothing is built yet. It replaces a paper "material order request" form with an online request,
-approvals and a record. In the Hub the tile stays **Expense requests / Αιτήματα δαπανών**.
+Status: the first version is built from this plan, with the changes agreed afterwards: the order is manager → Procurement → Management,
+reimbursement is included, and a step only the requester could sign is skipped (no named stand-in).
 
 ## The request
 
@@ -24,21 +24,17 @@ Amounts are in the company's currency (EUR by default). Whether prices include V
 
 ## Approvals
 
-The paper form has five signature places: requester, purchasing, IT director, department director, final approval.
-The steps are **defined in the company pack** (`flow.yaml`): who signs, in what order, and when a step applies
-(department, category, amount). Proposed default:
+The steps are **defined in the company pack** (`flow.yaml`). As agreed:
 
 1. Requester submits.
-2. Purchasing checks supplier and price.
-3. IT director, only for IT categories.
-4. Department director.
-5. Final approval.
+2. The requester's department manager (the department's lead).
+3. Procurement (any member of that department).
+4. Management / Διοίκηση (any member of that department).
 
-- The department director is the department's lead, set in the app, with the Microsoft 365 manager as a suggestion.
-- Nobody approves their own request: that step goes to a named stand-in.
+- Nobody signs their own request: a step only the requester could sign is skipped and shown as such.
 - An approver can name a substitute for holidays.
-- Changing lines, supplier or amount after a signature restarts the approvals.
-- Each signature records person, time and the version signed. A saved drawn signature (as in in-spec-tor) is optional.
+- Changes are only possible after a return or withdrawal, and restart the approvals.
+- Each step is reported back to the requester and earlier signers. Drawn signature images are not in this version.
 
 ## States
 

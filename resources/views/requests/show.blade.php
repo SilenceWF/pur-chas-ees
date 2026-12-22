@@ -99,7 +99,7 @@
                             <td data-l="{{ __('ui.lines.unit_price') }}">{{ Money::format($l->unit_price) }}</td>
                             <td data-l="{{ __('ui.lines.monthly') }}">{{ $l->monthly_consumption }}</td>
                             @if ($invoice)<td data-l="{{ __('ui.lines.vat_rate') }}">{{ Money::number((int) $l->vat_rate, 2) }}%</td>@endif
-                            <td data-l="{{ __('ui.lines.amount') }}" class="tabular-nums sm:text-right">{{ Money::format($l->net) }}</td>
+                            <td data-l="{{ __('ui.lines.amount') }}" class="whitespace-nowrap tabular-nums sm:text-right">{{ Money::format($l->net) }}</td>
                         </tr>
                     @endforeach
                 </tbody>
