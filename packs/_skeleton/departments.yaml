@@ -1,0 +1,4 @@
+# The approval steps in flow.yaml name departments by key: keep procurement and management.
+- { key: it, name: { el: "Πληροφορική", en: "IT" } }
+- { key: procurement, name: { el: "Προμήθειες", en: "Procurement" } }
+- { key: management, name: { el: "Διοίκηση", en: "Management" } }

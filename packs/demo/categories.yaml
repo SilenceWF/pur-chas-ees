@@ -1,0 +1,7 @@
+# code: the accounting account that goes into the export. limit: per request, a warning, not a block.
+- { key: it, name: { el: "Εξοπλισμός πληροφορικής", en: "IT equipment" }, code: "14.03" }
+- { key: office, name: { el: "Αναλώσιμα γραφείου", en: "Office supplies" }, code: "64.07", limit: 300 }
+- { key: maintenance, name: { el: "Συντήρηση και ανταλλακτικά", en: "Maintenance and parts" }, code: "62.07" }
+- { key: travel, name: { el: "Μετακινήσεις", en: "Travel" }, code: "64.01", limit: 500 }
+- { key: services, name: { el: "Υπηρεσίες", en: "Services" }, code: "61.00", quote_required: true }
+- { key: other, name: { el: "Άλλο", en: "Other" } }

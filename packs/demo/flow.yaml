@@ -1,0 +1,7 @@
+# Who signs, in order. approver: department_lead (the requester's manager) or department:<key>.
+# A step can apply only to some requests: types, categories, min_amount.
+steps:
+  - { key: manager, name: { el: "Προϊστάμενος Τμήματος", en: "Department manager" }, approver: department_lead }
+  - { key: procurement, name: { el: "Προμήθειες", en: "Procurement" }, approver: "department:procurement" }
+  - { key: management, name: { el: "Διοίκηση", en: "Management" }, approver: "department:management" }
+ordering_department: procurement   # marks purchases as ordered and received
