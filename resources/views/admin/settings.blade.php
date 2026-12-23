@@ -5,6 +5,19 @@
 <h1 class="text-3xl sm:text-4xl">{{ __('admin.nav.settings') }}</h1>
 
 <div class="mt-6 grid gap-6 lg:grid-cols-2">
+    {{-- Forms and lists --}}
+    <section class="card lg:col-span-2">
+        <h2 class="text-xl">{{ __('admin.forms.title') }}</h2>
+        <p class="mt-1 text-muted">{{ __('admin.forms.lead') }}</p>
+        <div class="mt-4 flex flex-wrap gap-2">
+            @foreach (\App\Models\PurchaseRequest::TYPES as $type)
+                <a class="btn" href="{{ route('admin.forms.edit', $type) }}">{!! icon_svg('file-pen-line', 'size-4') !!}{{ loc(\App\Support\Forms::get($type)['title']) }}</a>
+            @endforeach
+            <a class="btn" href="{{ route('admin.lists.edit') }}">{!! icon_svg('list', 'size-4') !!}{{ __('admin.nav.lists') }}</a>
+            <a class="btn" href="{{ route('admin.departments.index') }}">{!! icon_svg('network', 'size-4') !!}{{ __('admin.nav.departments') }}</a>
+        </div>
+    </section>
+
     {{-- System check --}}
     <section class="card lg:col-span-2">
         <h2 class="text-xl">{{ __('admin.system.title') }}</h2>

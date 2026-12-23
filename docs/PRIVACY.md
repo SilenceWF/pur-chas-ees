@@ -6,7 +6,9 @@ Not legal advice. The company is the controller; its DPO and accountant decide t
 
 Name, work email, job title, departments; requests made and signed, with comments; attached quotes, invoices and
 receipts; notifications; an audit trail with user numbers, record numbers and shortened IP addresses.
-No bank details. Tell people not to attach documents that reveal health or other sensitive data.
+No bank details. Tell people not to attach documents that reveal health or other sensitive data, and do not add
+form fields that ask for it: a company's own fields are stored, exported and printed with the request.
+The HR manager sees the reimbursements they sign and pay; Procurement sees purchases, not reimbursements.
 
 ## Periods (`retention:` in pack.yaml)
 

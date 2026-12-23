@@ -31,6 +31,9 @@ branding:
 currency: EUR
 vat_rates: [24, 13, 6, 0]          # the first is the default
 numbering: { format: "{year}-{seq:3}", start: 1 }
+return_methods:                    # how a reimbursement is paid back
+  - { key: cash, name: { el: "Μετρητά", en: "Cash" } }
+  - { key: salary, name: { el: "Με τη μισθοδοσία", en: "With my salary" } }
 payment_methods:
   - { key: bank, name: { el: "Τραπεζική κατάθεση", en: "Bank transfer" } }
   - { key: card, name: { el: "Εταιρική κάρτα", en: "Company card" } }

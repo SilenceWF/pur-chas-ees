@@ -10,6 +10,7 @@ use App\Http\Controllers\PrintController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RequestController;
 use App\Http\Controllers\SetupController;
+use App\Models\PurchaseRequest;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/brand/logo', [BrandController::class, 'logo'])->name('brand.logo');
@@ -85,6 +86,13 @@ Route::middleware('auth')->group(function () {
             Route::post('/departments', [Admin\DepartmentController::class, 'store'])->name('departments.store');
             Route::put('/departments/{department}', [Admin\DepartmentController::class, 'update'])->name('departments.update');
             Route::delete('/departments/{department}', [Admin\DepartmentController::class, 'destroy'])->name('departments.destroy');
+
+            Route::get('/forms', [Admin\FormController::class, 'index'])->name('forms.index');
+            Route::get('/forms/{type}', [Admin\FormController::class, 'edit'])->whereIn('type', PurchaseRequest::TYPES)->name('forms.edit');
+            Route::put('/forms/{type}', [Admin\FormController::class, 'update'])->whereIn('type', PurchaseRequest::TYPES)->name('forms.update');
+            Route::delete('/forms/{type}', [Admin\FormController::class, 'reset'])->whereIn('type', PurchaseRequest::TYPES)->name('forms.reset');
+            Route::get('/lists', [Admin\ListController::class, 'edit'])->name('lists.edit');
+            Route::put('/lists', [Admin\ListController::class, 'update'])->name('lists.update');
 
             Route::get('/settings', [Admin\SettingsController::class, 'index'])->name('settings');
             Route::post('/settings/logo', [Admin\SettingsController::class, 'logo'])->name('settings.logo');

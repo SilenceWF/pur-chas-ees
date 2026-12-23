@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Flow;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -25,6 +26,7 @@ class PurchaseRequest extends Model
     {
         return [
             'steps' => 'array',
+            'extra' => 'array',
             'needed_by' => 'date',
             'submitted_at' => 'datetime',
             'step_started_at' => 'datetime',
@@ -88,15 +90,26 @@ class PurchaseRequest extends Model
         return $query->where(function (Builder $q) use ($user) {
             $q->where('requester_id', $user->id)->orWhere(function (Builder $q) use ($user) {
                 $q->where('status', '!=', 'draft');
-                if ($user->seesEverything() || $user->inDepartment((string) setting('flow.ordering_department', 'procurement'))) {
+                if ($user->seesEverything()) {
                     return;
                 }
                 $acting = User::with('departments')->findMany($user->actingAs());
-                $led = $acting->flatMap(fn (User $u) => $u->departments->where('pivot.is_lead', true)->pluck('id'))->unique()->all();
-                $approvers = $acting->flatMap(fn (User $u) => $u->departments->pluck('key'))->unique()->map(fn ($k) => 'department:'.$k)->all();
-                $q->where(fn (Builder $q) => $q->whereIn('department_id', $led)
-                    ->orWhereIn('current_approver', $approvers)
-                    ->orWhereHas('events', fn ($e) => $e->where('user_id', $user->id)));
+                $memberships = $acting->flatMap(fn (User $u) => $u->departments);
+                $led = $memberships->where('pivot.is_lead', true);
+                $approvers = $memberships->map(fn ($d) => 'department:'.$d->key)
+                    ->concat($led->map(fn ($d) => 'lead:'.$d->key))->unique()->values()->all();
+                $q->where(function (Builder $q) use ($user, $led, $approvers) {
+                    $q->whereIn('department_id', $led->pluck('id')->unique()->all())
+                        ->orWhereIn('current_approver', $approvers)
+                        ->orWhereHas('events', fn ($e) => $e->where('user_id', $user->id));
+                    // Who buys sees the purchases; who pays back sees what there is to pay.
+                    if ($user->inDepartment(Flow::orderingDepartment())) {
+                        $q->orWhere('type', 'purchase');
+                    }
+                    if ($led->contains('key', Flow::payoutDepartment())) {
+                        $q->orWhere(fn (Builder $q) => $q->where('type', 'reimbursement')->whereIn('status', ['approved', 'paid']));
+                    }
+                });
             });
         });
     }

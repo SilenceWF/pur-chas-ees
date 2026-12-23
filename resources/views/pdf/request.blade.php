@@ -4,16 +4,16 @@
     $invoice = $r->document_type === 'invoice';
     $signed = $r->signatures();
     $reimbursement = $r->type === 'reimbursement';
+    $columnsOn = \App\Support\Forms::get($r->type)['columns'];
+    $code = $columnsOn['product_code'] || $r->lines->contains(fn ($l) => filled($l->product_code));
+    $monthly = $columnsOn['monthly_consumption'] || $r->lines->contains(fn ($l) => filled($l->monthly_consumption));
     $rows = [
-        __('ui.pdf.request_date') => $r->submitted_at ? local_dt($r->submitted_at, 'd/m/Y') : '',
-        __('ui.request.fields.requester') => $r->requester->name,
-        __($reimbursement ? 'ui.request.fields.shop' : 'ui.request.fields.supplier') => $r->supplier,
-        __($reimbursement ? 'ui.request.fields.bought_on' : 'ui.request.fields.needed_by') => $r->needed_by?->format('d/m/Y'),
-        __('ui.request.fields.justification') => $r->justification,
-        __('ui.request.fields.payment_method') => $r->payment_method ? Catalog::paymentName($r->payment_method) : '',
-        __('ui.request.fields.notes') => $r->notes,
+        ['label' => __('ui.pdf.request_date'), 'value' => $r->submitted_at ? local_dt($r->submitted_at, 'd/m/Y') : ''],
+        ['label' => __('ui.request.fields.requester'), 'value' => $r->requester->name],
+        ...array_filter(\App\Support\RequestFacts::of($r), fn ($f) => $f['key'] !== 'department'),
     ];
-    $columns = $invoice ? 6 : 5;
+    $paid = $reimbursement ? $r->events->firstWhere('action', 'paid') : null;
+    $columns = 4 + ($invoice ? 1 : 0) + ($monthly ? 1 : 0);
 @endphp
 <!DOCTYPE html>
 <html>
@@ -46,21 +46,21 @@
     <td class="letterhead">{{ setting('company.letterhead') }}</td>
 </tr></table>
 <table><tr><td>{{ __('ui.pdf.expense_no') }}: <b>{{ $r->number ?? '—' }}</b></td><td style="text-align:right">{{ __('ui.request.fields.department') }}: <b>{{ $r->department?->label() }}</b></td></tr></table>
-<div class="title">{{ upper(__('ui.pdf.title.'.$r->type)) }}</div>
+<div class="title">{{ upper(loc(\App\Support\Forms::get($r->type)['pdf_title'])) }}</div>
 <table class="fields">
-    @foreach ($rows as $label => $value)
-        <tr><td>{{ $label }}:</td><td>{!! nl2br(e($value)) !!}</td></tr>
+    @foreach ($rows as $row)
+        <tr><td>{{ $row['label'] }}:</td><td>{!! nl2br(e($row['value'])) !!}</td></tr>
     @endforeach
 </table>
 <table class="lines">
-    <thead><tr><th>{{ __('ui.lines.description') }}</th><th>{{ __('ui.lines.quantity') }}</th><th>{{ __($invoice ? 'ui.lines.unit_price_net' : 'ui.lines.unit_price') }}</th><th>{{ __('ui.lines.monthly') }}</th>@if ($invoice)<th>{{ __('ui.lines.vat_rate') }}</th>@endif<th>{{ __('ui.lines.amount') }}</th></tr></thead>
+    <thead><tr><th>{{ __('ui.lines.description') }}</th><th>{{ __('ui.lines.quantity') }}</th><th>{{ __($invoice ? 'ui.lines.unit_price_net' : 'ui.lines.unit_price') }}</th>@if ($monthly)<th>{{ __('ui.lines.monthly') }}</th>@endif @if ($invoice)<th>{{ __('ui.lines.vat_rate') }}</th>@endif<th>{{ __('ui.lines.amount') }}</th></tr></thead>
     <tbody>
         @foreach ($r->lines as $l)
             <tr>
-                <td>{{ $l->description }}@if ($l->product_code)<br>{{ __('ui.lines.code') }}: {{ $l->product_code }}@endif</td>
+                <td>{{ $l->description }}@if ($code && $l->product_code)<br>{{ __('ui.lines.code') }}: {{ $l->product_code }}@endif</td>
                 <td class="num">{{ Money::number($l->quantity, 3) }}</td>
                 <td class="num">{{ Money::format($l->unit_price) }}</td>
-                <td>{{ $l->monthly_consumption }}</td>
+                @if ($monthly)<td>{{ $l->monthly_consumption }}</td>@endif
                 @if ($invoice)<td class="num">{{ Money::number((int) $l->vat_rate, 2) }}%</td>@endif
                 <td class="num">{{ Money::format($l->net) }}</td>
             </tr>
@@ -76,10 +76,12 @@
     <tr>
         <td>{{ __('ui.request.fields.requester') }}</td>
         @foreach ($r->steps ?? [] as $step)<td>{{ loc($step['name']) }}</td>@endforeach
+        @if ($reimbursement)<td>{{ __('ui.pdf.money_back') }}</td>@endif
     </tr>
     <tr>
         <td class="name">{{ $r->requester->name }}</td>
         @foreach ($r->steps ?? [] as $step)<td class="name">{{ ($signed[$step['key']] ?? null)?->user?->name }}</td>@endforeach
+        @if ($reimbursement)<td class="name">{{ $paid?->user?->name }}</td>@endif
     </tr>
     <tr>
         <td class="date">{{ $r->submitted_at ? local_dt($r->submitted_at) : '' }}</td>
@@ -87,6 +89,7 @@
             @php($e = $signed[$step['key']] ?? null)
             <td class="date">{{ $e ? ($e->action === 'approved' ? local_dt($e->created_at) : __('ui.request.skipped')) : '' }}</td>
         @endforeach
+        @if ($reimbursement)<td class="date">{{ $paid ? local_dt($paid->created_at) : '' }}</td>@endif
     </tr>
 </table>
 <p class="state">{{ __('ui.pdf.state', ['status' => __('ui.status.'.$r->status), 'date' => local_dt(now())]) }}</p>

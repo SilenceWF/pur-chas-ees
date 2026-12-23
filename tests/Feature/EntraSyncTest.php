@@ -118,7 +118,7 @@ class EntraSyncTest extends TestCase
         $this->pages = [[]]; // an empty directory (wrong tenant, lost permission…) must not deactivate everyone
 
         $this->actingAs($this->admin)->post('/admin/entra/run')->assertRedirect();
-        $this->assertSame(9, User::where('is_active', true)->count());
+        $this->assertSame(10, User::where('is_active', true)->count());
         $this->assertTrue(setting('entra_sync_last_run.brake'));
     }
 

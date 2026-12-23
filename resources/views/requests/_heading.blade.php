@@ -1,0 +1,1 @@
+<h2 class="flex items-center gap-3 text-xl"><span class="flex size-8 flex-none items-center justify-center rounded-full bg-header text-sm text-white dark:bg-brand dark:text-on-brand">{{ $n }}</span>{{ $title }}</h2>

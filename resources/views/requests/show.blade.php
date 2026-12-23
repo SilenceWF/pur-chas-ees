@@ -6,16 +6,10 @@
     use App\Support\Money;
     $invoice = $r->document_type === 'invoice';
     $signed = $r->signatures();
-    $facts = [
-        'requester' => $r->requester->name,
-        'department' => $r->department?->label(),
-        'category' => $r->category ? Catalog::categoryName($r->category) : null,
-        ($r->type === 'reimbursement' ? 'shop' : 'supplier') => $r->supplier,
-        ($r->type === 'reimbursement' ? 'bought_on' : 'needed_by') => $r->needed_by?->format('d/m/Y'),
-        'payment_method' => $r->payment_method ? Catalog::paymentName($r->payment_method) : null,
-        'document_type' => __('ui.document_types.'.$r->document_type),
-        'submitted' => $r->submitted_at ? local_dt($r->submitted_at) : null,
-    ];
+    $facts = \App\Support\RequestFacts::of($r);
+    $columns = \App\Support\Forms::get($r->type)['columns'];
+    $code = $columns['product_code'] || $r->lines->contains(fn ($l) => filled($l->product_code));
+    $monthly = $columns['monthly_consumption'] || $r->lines->contains(fn ($l) => filled($l->monthly_consumption));
 @endphp
 <div class="flex flex-wrap items-start justify-between gap-4">
     <div>
@@ -61,8 +55,9 @@
             <form method="POST" action="{{ route('requests.move', $r) }}" class="flex flex-wrap items-end gap-2">
                 @csrf
                 <input type="hidden" name="to" value="{{ $to }}">
+                @if ($to === 'paid' && $mine)<p class="w-full font-semibold">{{ __('ui.request.back_to_you') }}</p>@endif
                 <label><span class="label">{{ __('ui.request.note') }}</span><input class="field" name="comment" maxlength="2000"></label>
-                <button class="btn-primary">{{ __('ui.request.mark.'.$to) }}</button>
+                <button class="btn-primary">{{ __('ui.request.mark.'.($to === 'paid' && $mine ? 'confirmed' : $to)) }}</button>
             </form>
         @endforeach
         @if ($canCancel)
@@ -79,25 +74,26 @@
     <div class="grid content-start gap-6">
         <section class="card">
             <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-                @foreach ($facts as $key => $value)
-                    @if (filled($value))<div><dt class="text-sm text-muted">{{ __('ui.request.fields.'.$key) }}</dt><dd class="font-semibold">{{ $value }}</dd></div>@endif
+                <div><dt class="text-sm text-muted">{{ __('ui.request.fields.requester') }}</dt><dd class="font-semibold">{{ $r->requester->name }}</dd></div>
+                @foreach ($facts as $fact)
+                    <div @class(['sm:col-span-2' => $fact['wide']])><dt class="text-sm text-muted">{{ $fact['label'] }}</dt><dd class="prose-app font-semibold">{{ $fact['value'] }}</dd></div>
                 @endforeach
-                <div class="sm:col-span-2"><dt class="text-sm text-muted">{{ __('ui.request.fields.justification') }}</dt><dd class="prose-app">{{ $r->justification }}</dd></div>
-                @if ($r->notes)<div class="sm:col-span-2"><dt class="text-sm text-muted">{{ __('ui.request.fields.notes') }}</dt><dd class="prose-app">{{ $r->notes }}</dd></div>@endif
+                <div><dt class="text-sm text-muted">{{ __('ui.request.fields.document_type') }}</dt><dd class="font-semibold">{{ __('ui.document_types.'.$r->document_type) }}</dd></div>
+                @if ($r->submitted_at)<div><dt class="text-sm text-muted">{{ __('ui.request.fields.submitted') }}</dt><dd class="font-semibold">{{ local_dt($r->submitted_at) }}</dd></div>@endif
                 @if ($r->over_limit_reason)<div class="sm:col-span-2"><dt class="text-sm text-warn">{{ __('ui.request.fields.over_limit_reason') }}</dt><dd class="prose-app">{{ $r->over_limit_reason }}</dd></div>@endif
             </dl>
         </section>
 
         <section class="card overflow-x-auto">
             <table class="table-clean table-stack w-full">
-                <thead><tr><th>{{ __('ui.lines.description') }}</th><th>{{ __('ui.lines.quantity') }}</th><th>{{ __($invoice ? 'ui.lines.unit_price_net' : 'ui.lines.unit_price') }}</th><th>{{ __('ui.lines.monthly') }}</th>@if ($invoice)<th>{{ __('ui.lines.vat_rate') }}</th>@endif<th class="!text-right">{{ __('ui.lines.amount') }}</th></tr></thead>
+                <thead><tr><th>{{ __('ui.lines.description') }}</th><th>{{ __('ui.lines.quantity') }}</th><th>{{ __($invoice ? 'ui.lines.unit_price_net' : 'ui.lines.unit_price') }}</th>@if ($monthly)<th>{{ __('ui.lines.monthly') }}</th>@endif @if ($invoice)<th>{{ __('ui.lines.vat_rate') }}</th>@endif<th class="!text-right">{{ __('ui.lines.amount') }}</th></tr></thead>
                 <tbody>
                     @foreach ($r->lines as $l)
                         <tr>
-                            <td data-l="{{ __('ui.lines.description') }}"><span class="font-semibold">{{ $l->description }}</span>@if ($l->product_code)<span class="block text-sm text-muted">{{ __('ui.lines.code') }}: {{ $l->product_code }}</span>@endif</td>
+                            <td data-l="{{ __('ui.lines.description') }}"><span class="font-semibold">{{ $l->description }}</span>@if ($code && $l->product_code)<span class="block text-sm text-muted">{{ __('ui.lines.code') }}: {{ $l->product_code }}</span>@endif</td>
                             <td data-l="{{ __('ui.lines.quantity') }}">{{ Money::number($l->quantity, 3) }}</td>
                             <td data-l="{{ __('ui.lines.unit_price') }}">{{ Money::format($l->unit_price) }}</td>
-                            <td data-l="{{ __('ui.lines.monthly') }}">{{ $l->monthly_consumption }}</td>
+                            @if ($monthly)<td data-l="{{ __('ui.lines.monthly') }}">{{ $l->monthly_consumption }}</td>@endif
                             @if ($invoice)<td data-l="{{ __('ui.lines.vat_rate') }}">{{ Money::number((int) $l->vat_rate, 2) }}%</td>@endif
                             <td data-l="{{ __('ui.lines.amount') }}" class="whitespace-nowrap tabular-nums sm:text-right">{{ Money::format($l->net) }}</td>
                         </tr>
@@ -183,7 +179,7 @@
                 <ol class="mt-3 grid gap-3 text-sm">
                     @foreach ($r->events->sortByDesc('id') as $e)
                         <li>
-                            <span class="font-semibold">{{ __('ui.events.'.$e->action) }}</span>
+                            <span class="font-semibold">{{ __('ui.events.'.($e->action === 'paid' && $e->user_id === $r->requester_id ? 'confirmed' : $e->action)) }}</span>
                             <span class="text-muted">· {{ $e->user?->name ?? __('ui.request.system') }} · {{ local_dt($e->created_at) }}</span>
                             @if ($e->comment)<span class="mt-1 block rounded-lg bg-soft px-3 py-2 [overflow-wrap:anywhere]">{{ $e->comment }}</span>@endif
                         </li>

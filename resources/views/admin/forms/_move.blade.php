@@ -1,0 +1,2 @@
+<button type="button" class="icon-btn" @click="move({{ $list }}, i, -1)" :disabled="i === 0" title="{{ __('admin.forms.up') }}" aria-label="{{ __('admin.forms.up') }}">{!! icon_svg('arrow-up', 'size-4') !!}</button>
+<button type="button" class="icon-btn" @click="move({{ $list }}, i, 1)" :disabled="i === {{ $list }}.length - 1" title="{{ __('admin.forms.down') }}" aria-label="{{ __('admin.forms.down') }}">{!! icon_svg('arrow-down', 'size-4') !!}</button>

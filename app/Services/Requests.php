@@ -6,6 +6,7 @@ use App\Models\PurchaseRequest;
 use App\Models\User;
 use App\Notifications\RequestNotice;
 use App\Support\Catalog;
+use App\Support\Forms;
 use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -137,11 +138,12 @@ class Requests
     /** @return string[] the next states this person may set now */
     public function moves(PurchaseRequest $r, User $user): array
     {
-        $buyer = $this->isBuyer($user);
         $finance = $user->isFinance() || $user->isAdmin();
         if ($r->type === 'reimbursement') {
-            return $r->status === 'approved' && $finance && $r->requester_id !== $user->id ? ['paid'] : [];
+            // It comes back to the requester, who confirms the money arrived; whoever pays may record it too.
+            return $r->status === 'approved' && ($r->requester_id === $user->id || $this->isPayer($user) || $finance) ? ['paid'] : [];
         }
+        $buyer = $this->isBuyer($user);
 
         return match ($r->status) {
             'approved' => $buyer ? ['ordered'] : [],
@@ -154,12 +156,20 @@ class Requests
     public function canCancel(PurchaseRequest $r, User $user): bool
     {
         return in_array($r->status, ['approved', 'ordered'], true)
-            && ($r->requester_id === $user->id || $this->isBuyer($user) || $user->isFinance());
+            && ($r->requester_id === $user->id || $user->isFinance()
+                || ($r->type === 'purchase' ? $this->isBuyer($user) : $this->isPayer($user)));
     }
 
+    /** Orders purchases. */
     public function isBuyer(User $user): bool
     {
-        return $user->inDepartment((string) setting('flow.ordering_department', 'procurement'));
+        return $user->inDepartment(Flow::orderingDepartment());
+    }
+
+    /** Hands back the money of reimbursements: the manager of the payout department (HR). */
+    public function isPayer(User $user): bool
+    {
+        return $user->departments()->where('departments.key', Flow::payoutDepartment())->wherePivot('is_lead', true)->exists();
     }
 
     /** What the content was when somebody signed it. */
@@ -167,7 +177,7 @@ class Requests
     {
         return hash('sha256', json_encode([
             $r->type, $r->requester_id, $r->department_id, $r->category, $r->supplier, $r->needed_by?->format('Y-m-d'),
-            $r->justification, $r->payment_method, $r->notes, $r->document_type, $r->total_gross,
+            $r->justification, $r->payment_method, $r->return_method, $r->notes, $r->extra, $r->document_type, $r->total_gross,
             $r->lines()->get()->map(fn ($l) => [$l->description, $l->product_code, $l->quantity, $l->unit_price, $l->monthly_consumption, $l->vat_rate])->all(),
             $r->documents()->pluck('sha256')->all(),
         ], JSON_UNESCAPED_UNICODE));
@@ -176,16 +186,33 @@ class Requests
     private function checkComplete(PurchaseRequest $r): void
     {
         $errors = [];
-        if (! $r->department_id || ! $r->requester->departments()->whereKey($r->department_id)->exists()) {
+        $definition = Forms::get($r->type);
+        $fields = array_column($definition['fields'], null, 'key');
+        $anyDepartment = $fields['department']['any'] ?? false;
+        if (! $r->department_id || (! $anyDepartment && ! $r->requester->departments()->whereKey($r->department_id)->exists())) {
             $errors['department_id'] = __('ui.request.no_department');
         }
         if ($r->lines()->doesntExist() || $r->total_gross <= 0) {
             $errors['lines'] = __('ui.request.no_lines');
         }
-        $category = Catalog::category($r->category);
-        if (Catalog::categories() && ! $category) {
-            $errors['category'] = __('ui.request.no_category');
+        $custom = collect($r->extra)->keyBy('key');
+        foreach ($fields as $key => $field) {
+            if (! $field['enabled'] || ! $field['required'] || $key === 'department') {
+                continue;
+            }
+            $missing = match (true) {
+                ! $field['builtin'] => blank($custom[$key]['value'] ?? null),
+                // Nothing to choose from: nothing to require.
+                $key === 'category' => Catalog::choices(Catalog::categories()) && ! Catalog::category($r->category),
+                $key === 'payment_method' => Catalog::choices(Catalog::paymentMethods()) && blank($r->payment_method),
+                $key === 'return_method' => Catalog::choices(Catalog::returnMethods()) && blank($r->return_method),
+                default => blank($r->{$key}),
+            };
+            if ($missing) {
+                $errors[$field['builtin'] ? $key : 'extra.'.$key] = __('ui.request.required_field', ['field' => loc($field['label'])]);
+            }
         }
+        $category = Catalog::category($r->category);
         if (isset($category['limit']) && $r->total_gross > $category['limit'] && blank($r->over_limit_reason)) {
             $errors['over_limit_reason'] = __('ui.request.over_limit', ['limit' => Money::format($category['limit'])]);
         }
@@ -235,11 +262,16 @@ class Requests
         }
         $this->clearStep($r, 'approved');
         $r->approved_at = now();
-        $this->tell($this->followers($r, $actor), new RequestNotice($r, 'approved', $actor));
-        $next = $r->type === 'purchase'
-            ? User::where('is_active', true)->whereHas('departments', fn ($d) => $d->where('key', setting('flow.ordering_department', 'procurement')))->get()
-            : User::where('is_active', true)->where('role', 'finance')->get();
-        $this->tell($next->whereNotIn('id', [$actor->id, $r->requester_id]), new RequestNotice($r, $r->type === 'purchase' ? 'to_order' : 'to_pay', $actor));
+        $followers = collect($this->followers($r, $actor));
+        $purchase = $r->type === 'purchase';
+        $this->tell($followers->where('id', '!=', $r->requester_id), new RequestNotice($r, 'approved', $actor));
+        // A reimbursement comes back to the requester, who confirms when the money arrives.
+        $this->tell($followers->where('id', $r->requester_id), new RequestNotice($r, $purchase ? 'approved' : 'approved_back', $actor));
+        $next = $purchase
+            ? User::where('is_active', true)->whereHas('departments', fn ($d) => $d->where('key', Flow::orderingDepartment()))->get()
+            : User::where('is_active', true)->where(fn ($q) => $q->where('role', 'finance')
+                ->orWhereHas('departments', fn ($d) => $d->where('key', Flow::payoutDepartment())->where('department_user.is_lead', true)))->get();
+        $this->tell($next->whereNotIn('id', [$actor->id, $r->requester_id]), new RequestNotice($r, $purchase ? 'to_order' : 'to_pay', $actor));
     }
 
     private function clearStep(PurchaseRequest $r, string $status): void

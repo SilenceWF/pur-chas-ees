@@ -66,16 +66,17 @@ class RequestPagesTest extends TestCase
 
     public function test_reimbursement_needs_a_receipt_and_is_paid_by_finance(): void
     {
-        $form = $this->form(['type' => 'reimbursement', 'document_type' => 'receipt', 'category' => 'other']);
+        $form = $this->form(['type' => 'reimbursement', 'document_type' => 'receipt', 'category' => 'other',
+            'needed_by' => '2026-12-01', 'return_method' => 'cash']);
         $this->actingAs($this->person('operator'))->post('/requests', $form)->assertSessionHasErrors('documents');
         $this->assertSame('draft', PurchaseRequest::sole()->status);
 
         $r = $this->send($form + ['files' => [UploadedFile::fake()->image('receipt.png', 20, 20)], 'files_kind' => 'receipt']);
-        foreach (['production', 'procurement', 'director'] as $who) {
+        foreach (['production', 'hr'] as $who) {
             $this->sign($r, $who);
         }
         $this->assertSame(['paid'], app(Requests::class)->moves($r, $this->person('finance')));
-        $this->actingAs($this->person('operator'))->post('/requests/'.$r->id.'/move', ['to' => 'paid'])->assertForbidden();
+        $this->actingAs($this->person('logistics'))->post('/requests/'.$r->id.'/move', ['to' => 'paid'])->assertForbidden();
         $this->actingAs($this->person('finance'))->post('/requests/'.$r->id.'/move', ['to' => 'paid'])->assertSessionHasNoErrors();
 
         $this->actingAs($this->person('operator'))->get('/exports')->assertForbidden();
@@ -113,7 +114,7 @@ class RequestPagesTest extends TestCase
             $admin = $this->person('admin');
             $admin->forceFill(['locale' => $locale])->save();
             foreach (['/', '/requests', '/requests/new', '/requests/new?type=reimbursement', '/requests/'.$r->id, '/profile', '/privacy',
-                '/notifications', '/exports', '/admin', '/admin/users', '/admin/users/create', '/admin/departments', '/admin/settings',
+                '/notifications', '/exports', '/admin', '/admin/forms', '/admin/forms/purchase', '/admin/forms/reimbursement', '/admin/lists', '/admin/users', '/admin/users/create', '/admin/departments', '/admin/settings',
                 '/admin/audit', '/admin/users/import', '/admin/entra'] as $url) {
                 $this->withSession(['locale' => $locale])->actingAs($admin)->get($url)->assertOk()->assertDontSee('ui.')->assertDontSee('admin.dashboard.');
             }

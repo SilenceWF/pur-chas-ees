@@ -51,14 +51,19 @@ class ExportController extends Controller
         $money = fn (?int $c) => $c === null ? null : $c / 100;
 
         $head = [];
+        $extra = [];
         $lines = [];
         $documents = [];
         foreach ($requests as $r) {
             $category = Catalog::category($r->category);
             $head[] = [$r->number, __('ui.types.'.$r->type), __('ui.status.'.$r->status), $r->requester->name, $r->department?->label(),
                 Catalog::categoryName($r->category), $category['code'] ?? '', $r->supplier, Catalog::paymentName($r->payment_method),
+                Catalog::returnName($r->return_method),
                 $r->approved_at ? local_dt($r->approved_at, 'd/m/Y') : '', $r->finished_at ? local_dt($r->finished_at, 'd/m/Y') : '',
                 $money($r->total_net), $money($r->total_vat), $money($r->total_gross)];
+            foreach ((array) $r->extra as $x) {
+                $extra[] = [$r->number, loc($x['label']), loc($x['text'])];
+            }
             foreach ($r->lines as $l) {
                 $lines[] = [$r->number, $l->description, $l->product_code, $l->quantity / 1000, $money($l->unit_price),
                     $l->vat_rate === null ? null : $l->vat_rate / 100, $money($l->net), $money($l->vat), $money($l->gross)];
@@ -73,12 +78,13 @@ class ExportController extends Controller
 
         return (new Table(__('ui.export.title')))
             ->sheet(__('ui.export.requests'), [$f('number'), $f('type'), $f('status'), $f('requester'), $f('department'), $f('category'),
-                __('ui.export.account_code'), $f('supplier'), $f('payment_method'), __('ui.export.approved_on'), __('ui.export.finished_on'),
+                __('ui.export.account_code'), $f('supplier'), $f('payment_method'), $f('return_method'), __('ui.export.approved_on'), __('ui.export.finished_on'),
                 $t('net'), $t('vat'), $t('gross')], $head)
             ->sheet(__('ui.export.lines'), [$f('number'), __('ui.lines.description'), __('ui.lines.code'), __('ui.lines.quantity'),
                 __('ui.lines.unit_price'), __('ui.lines.vat_rate'), $t('net'), $t('vat'), $t('gross')], $lines)
             ->sheet(__('ui.documents.title'), [$f('number'), __('ui.documents.kind'), __('ui.documents.number'), __('ui.documents.date'),
                 __('ui.documents.vat_number'), $t('net'), $t('vat'), $t('gross'), __('ui.documents.file')], $documents)
+            ->sheet(__('ui.export.extra'), [$f('number'), __('ui.export.field'), __('ui.export.value')], $extra)
             ->download('export-'.$batch->id.'.xlsx');
     }
 

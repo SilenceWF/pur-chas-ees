@@ -24,14 +24,12 @@ Amounts are in the company's currency (EUR by default). Whether prices include V
 
 ## Approvals
 
-The steps are **defined in the company pack** (`flow.yaml`). As agreed:
+Each form has its own steps (Admin → Forms, or `flow.yaml` in the company pack). As agreed:
 
-1. Requester submits.
-2. The requester's department manager (the department's lead).
-3. Procurement (any member of that department).
-4. Management / Διοίκηση (any member of that department).
-
-- Nobody signs their own request: a step only the requester could sign is skipped and shown as such.
+- **Purchase:** requester → department manager → Procurement → Management / Διοίκηση.
+- **Reimbursement:** requester → department manager → HR manager → back to the requester, who confirms receipt of the
+  money (cash, or with the salary).
+- Nobody signs their own request: a step only the requester could sign is skipped; if none is left, Management signs.
 - An approver can name a substitute for holidays.
 - Changes are only possible after a return or withdrawal, and restart the approvals.
 - Each step is reported back to the requester and earlier signers. Drawn signature images are not in this version.

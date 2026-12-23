@@ -3,10 +3,13 @@
 namespace App\Packs;
 
 use App\Models\Department;
+use App\Models\PurchaseRequest;
 use App\Services\Audit;
 use App\Services\Flow;
 use App\Services\Privacy;
 use App\Services\Roster;
+use App\Support\Catalog;
+use App\Support\Forms;
 use App\Support\Money;
 use App\Support\Settings;
 use Illuminate\Support\Facades\DB;
@@ -83,6 +86,7 @@ class PackLoader
             'people' => is_file($dir.'/people.csv') ? $this->roster->read($dir.'/people.csv', 'csv') : [],
             'categories' => $this->yaml($dir, 'categories.yaml', optional: true) ?? [],
             'flow' => $this->yaml($dir, 'flow.yaml', optional: true) ?? [],
+            'forms' => $this->yaml($dir, 'forms.yaml', optional: true) ?? [],
         ];
 
         $this->validate($pack);
@@ -158,13 +162,26 @@ class PackLoader
             'colors' => self::normaliseColors((array) ($m['branding']['colors'] ?? [])),
         ], fn ($v) => $v !== null));
         $this->settings->set('currency', strtoupper($m['currency'] ?? 'EUR'));
-        $this->settings->set('vat_rates', array_map(fn ($v) => (int) round($v * 100), array_values($m['vat_rates'] ?? [24, 13, 6, 0])));
         $this->settings->set('numbering', [
             'format' => $m['numbering']['format'] ?? '{year}-{seq:3}',
             'start' => (int) ($m['numbering']['start'] ?? 1),
         ]);
-        $this->settings->set('payment_methods', array_map(fn ($p) => ['key' => $p['key'], 'name' => $this->tr($p['name'])], array_values($m['payment_methods'] ?? [])));
         $this->settings->set('retention', array_map('intval', (array) ($m['retention'] ?? [])));
+        $this->storeLists($pack);
+        $this->storeForms($pack);
+    }
+
+    /** Lists, forms and chains that an admin has changed in the app are left as they are. */
+    private function storeLists(array $pack): void
+    {
+        if ($this->settings->customised('lists')) {
+            return;
+        }
+        $m = $pack['manifest'];
+        $named = fn (array $list) => array_map(fn ($p) => ['key' => $p['key'], 'name' => $this->tr($p['name'])], array_values($list));
+        $this->settings->set('vat_rates', array_map(fn ($v) => (int) round($v * 100), array_values($m['vat_rates'] ?? [24, 13, 6, 0])));
+        $this->settings->set('payment_methods', $named($m['payment_methods'] ?? []));
+        $this->settings->set('return_methods', isset($m['return_methods']) ? $named($m['return_methods']) : Catalog::RETURN_METHODS);
         $this->settings->set('categories', array_map(fn ($c) => array_filter([
             'key' => $c['key'],
             'name' => $this->tr($c['name']),
@@ -172,14 +189,61 @@ class PackLoader
             'limit' => isset($c['limit']) ? Money::parse($c['limit'], 2, 'en') : null,
             'quote_required' => ! empty($c['quote_required']),
         ], fn ($v) => $v !== null), array_values($pack['categories'])));
-        $this->settings->set('flow', [
-            'steps' => array_map(fn ($s) => array_filter([
-                'key' => $s['key'], 'name' => $this->tr($s['name']), 'approver' => $s['approver'],
-                'types' => $s['types'] ?? null, 'categories' => $s['categories'] ?? null,
-                'min_amount' => isset($s['min_amount']) ? Money::parse($s['min_amount'], 2, 'en') : null,
-            ], fn ($v) => $v !== null), array_values($pack['flow']['steps'] ?? Flow::DEFAULT)),
-            'ordering_department' => $pack['flow']['ordering_department'] ?? 'procurement',
-        ]);
+    }
+
+    private function storeForms(array $pack): void
+    {
+        $forms = (array) $this->settings->get('forms', []);
+        $current = (array) $this->settings->get('flow', []);
+        $flow = [];
+        foreach (PurchaseRequest::TYPES as $type) {
+            if (! $this->settings->customised('forms.'.$type)) {
+                unset($forms[$type]);
+                if (isset($pack['forms'][$type])) {
+                    $forms[$type] = Forms::normalise($type, $this->formInput($type, $pack['forms'][$type]))[0];
+                }
+            }
+            $handler = $type === 'purchase' ? 'ordering_department' : 'payout_department';
+            $kept = $this->settings->customised('flow.'.$type);
+            $steps = $pack['flow'][$type] ?? Flow::DEFAULTS[$type];
+            $flow[$type] = $kept ? ($current[$type] ?? $current['steps'] ?? Flow::DEFAULTS[$type]) : Flow::normalise($this->stepInput($steps), $this->departmentKeys($pack))[0];
+            $flow[$handler] = $kept ? ($current[$handler] ?? null) : ($pack['flow'][$handler] ?? ($type === 'purchase' ? 'procurement' : 'hr'));
+        }
+        $custom = $this->settings->customised('flow.purchase') || $this->settings->customised('flow.reimbursement');
+        $flow['fallback'] = $custom ? ($current['fallback'] ?? Flow::FALLBACK) : ($pack['flow']['fallback'] ?? Flow::FALLBACK);
+        $this->settings->set('forms', $forms);
+        $this->settings->set('flow', $flow);
+    }
+
+    /** A pack's form may name only what it changes: the rest of the standard form is kept. */
+    private function formInput(string $type, array $form): array
+    {
+        $default = Forms::defaults($type);
+        $known = array_column($default['fields'], null, 'key');
+        $fields = [];
+        foreach ((array) ($form['fields'] ?? []) as $f) {
+            $f = (array) $f;
+            $fields[] = array_merge($known[$f['key'] ?? ''] ?? [], $f);
+        }
+
+        return array_merge($default, $form, ['fields' => $fields ?: $default['fields']]);
+    }
+
+    /** Amounts in YAML are numbers or "1000.50": written the English way. */
+    private function stepInput(array $steps): array
+    {
+        return array_map(function ($s) {
+            if (isset($s['min_amount'])) {
+                $s['min_amount'] = (float) $s['min_amount'];
+            }
+
+            return $s;
+        }, array_values($steps));
+    }
+
+    private function departmentKeys(array $pack): array
+    {
+        return array_values(array_unique(array_merge(array_column($pack['departments'], 'key'), Department::existingKeys())));
     }
 
     /**
@@ -253,7 +317,7 @@ class PackLoader
 
         array_push($this->errors, ...$this->roster->validate($pack['people'], 'people.csv', $keys));
 
-        $this->validateRequests($pack, array_values(array_unique(array_merge($keys, Department::existingKeys()))));
+        $this->validateRequests($pack, $this->departmentKeys($pack));
     }
 
     private function validateRequests(array $pack, array $departments): void
@@ -267,9 +331,11 @@ class PackLoader
         if (isset($m['numbering']['format']) && ! preg_match('/\{seq(:\d)?\}/', (string) $m['numbering']['format'])) {
             $this->errors[] = "pack.yaml: numbering.format must contain {seq}, e.g. '{year}-{seq:3}'.";
         }
-        foreach ((array) ($m['payment_methods'] ?? []) as $p) {
-            if (blank($p['key'] ?? null) || blank($p['name'] ?? null)) {
-                $this->errors[] = "pack.yaml: every payment method needs 'key' and 'name'.";
+        foreach (['payment_methods', 'return_methods'] as $list) {
+            foreach ((array) ($m[$list] ?? []) as $p) {
+                if (blank($p['key'] ?? null) || blank($p['name'] ?? null)) {
+                    $this->errors[] = "pack.yaml: every entry of $list needs 'key' and 'name'.";
+                }
             }
         }
         foreach ((array) ($m['retention'] ?? []) as $key => $value) {
@@ -292,26 +358,27 @@ class PackLoader
             $categories[] = $c['key'];
         }
 
-        $steps = [];
-        if (isset($pack['flow']['steps']) && ! $pack['flow']['steps']) {
-            $this->errors[] = 'flow.yaml: at least one step is required.';
+        if (isset($pack['flow']['steps'])) {
+            $this->errors[] = "flow.yaml: 'steps' is now two lists, 'purchase' and 'reimbursement'.";
         }
-        foreach (array_values($pack['flow']['steps'] ?? Flow::DEFAULT) as $i => $s) {
-            $where = 'flow.yaml step '.($i + 1);
-            if (blank($s['key'] ?? null) || blank($s['name'] ?? null) || in_array($s['key'] ?? '', $steps, true)) {
-                $this->errors[] = "$where: a unique 'key' and a 'name' are required.";
-
-                continue;
+        foreach (PurchaseRequest::TYPES as $type) {
+            foreach (Flow::normalise($this->stepInput($pack['flow'][$type] ?? Flow::DEFAULTS[$type]), $departments)[1] as $error) {
+                $this->errors[] = "flow.yaml ($type): $error";
             }
-            $steps[] = $s['key'];
-            $approver = (string) ($s['approver'] ?? '');
-            if ($approver !== 'department_lead' && ! (str_starts_with($approver, 'department:') && in_array(substr($approver, 11), $departments, true))) {
-                $this->errors[] = "$where: approver must be 'department_lead' or 'department:<key>' of an existing department (got '$approver').";
+            if (isset($pack['forms'][$type])) {
+                foreach (Forms::normalise($type, $this->formInput($type, $pack['forms'][$type]))[1] as $error) {
+                    $this->errors[] = "forms.yaml ($type): $error";
+                }
             }
         }
-        $ordering = $pack['flow']['ordering_department'] ?? 'procurement';
-        if (! in_array($ordering, $departments, true)) {
-            $this->errors[] = "flow.yaml: ordering_department '$ordering' is not a department.";
+        foreach (['ordering_department' => 'procurement', 'payout_department' => 'hr'] as $key => $default) {
+            $department = $pack['flow'][$key] ?? $default;
+            if (! in_array($department, $departments, true)) {
+                $this->errors[] = "flow.yaml: $key '$department' is not a department.";
+            }
+        }
+        if (! Flow::validApprover($pack['flow']['fallback'] ?? Flow::FALLBACK, $departments)) {
+            $this->errors[] = "flow.yaml: fallback must be 'department:<key>' or 'lead:<key>' of an existing department.";
         }
     }
 

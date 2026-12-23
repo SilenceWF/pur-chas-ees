@@ -61,7 +61,7 @@ class ImportTest extends TestCase
 
         $this->actingAs($admin)->get('/admin/users/import?token='.$token)->assertSee(__('admin.import.fix_first'))->assertSee("unknown department 'zzz'");
         $this->actingAs($admin)->post('/admin/users/import/apply', ['token' => $token])->assertSessionHasErrors();
-        $this->assertSame(9, User::count());
+        $this->assertSame(10, User::count());
     }
 
     public function test_template_and_permissions(): void

@@ -49,6 +49,21 @@ class Settings
         $this->cache = null;
     }
 
+    /**
+     * Remember that an admin changed this in the app, so installing a company pack again
+     * leaves it alone. $on = false forgets that.
+     */
+    public function customise(string $what, bool $on = true): void
+    {
+        $list = array_values(array_diff((array) $this->get('customised', []), [$what]));
+        $this->set('customised', $on ? [...$list, $what] : $list);
+    }
+
+    public function customised(string $what): bool
+    {
+        return in_array($what, (array) $this->get('customised', []), true);
+    }
+
     public function flush(): void
     {
         $this->cache = null;

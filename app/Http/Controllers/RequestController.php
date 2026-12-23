@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Department;
 use App\Models\Document;
 use App\Models\PurchaseRequest;
 use App\Services\Audit;
@@ -9,6 +10,7 @@ use App\Services\Documents;
 use App\Services\Flow;
 use App\Services\Requests;
 use App\Support\Catalog;
+use App\Support\Forms;
 use App\Support\Money;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -226,7 +228,9 @@ class RequestController extends Controller
             return true;
         }
 
-        return ! $r->isEditable() && ($this->requests->isBuyer($user) || $user->isFinance() || $this->flow->canDecide($r, $user));
+        $handles = $r->type === 'purchase' ? $this->requests->isBuyer($user) : $this->requests->isPayer($user);
+
+        return ! $r->isEditable() && ($handles || $user->isFinance() || $this->flow->canDecide($r, $user));
     }
 
     private function authorizeView(Request $request, PurchaseRequest $purchase): void
@@ -237,26 +241,46 @@ class RequestController extends Controller
 
     private function form(Request $request, PurchaseRequest $purchase)
     {
+        $definition = Forms::get($purchase->type);
+
         return view('requests.form', [
             'r' => $purchase->loadMissing(['lines', 'documents']),
-            'departments' => $request->user()->departments()->get(),
+            'definition' => $definition,
+            'departments' => $this->departmentChoices($request, $definition),
             'suppliers' => PurchaseRequest::query()->visibleTo($request->user())->distinct()->orderBy('supplier')->limit(200)->pluck('supplier'),
         ]);
     }
 
+    /** The person's own departments, or all of them when the form allows it. */
+    private function departmentChoices(Request $request, array $definition)
+    {
+        $any = collect($definition['fields'])->firstWhere('key', 'department')['any'] ?? false;
+
+        return $any ? Department::orderBy('sort_order')->get() : $request->user()->departments()->get();
+    }
+
     private function persist(Request $request, ?PurchaseRequest $purchase)
     {
+        // A request keeps the form it was started with.
+        $type = $purchase?->type ?? $request->input('type');
+        abort_unless(in_array($type, PurchaseRequest::TYPES, true), 422);
+        $definition = Forms::get($type);
+        $on = array_column(array_filter($definition['fields'], fn ($f) => $f['enabled']), 'key');
+        $keys = fn (array $list, ?string $current) => array_column(Catalog::choices($list, $current), 'key');
+        $label = fn (string $key) => Forms::label($type, $key);
+
         $data = $request->validate([
-            'type' => ['required', Rule::in(PurchaseRequest::TYPES)],
-            'department_id' => ['required', Rule::in($request->user()->departments()->pluck('departments.id')->all())],
-            'category' => ['nullable', Rule::in(array_column(Catalog::categories(), 'key'))],
+            'department_id' => ['required', Rule::in($this->departmentChoices($request, $definition)->pluck('id')->all())],
+            'category' => ['nullable', Rule::in($keys(Catalog::categories(), $purchase?->category))],
             'supplier' => 'required|string|max:160',
             'needed_by' => 'nullable|date',
-            'justification' => 'required|string|max:3000',
-            'payment_method' => ['nullable', Rule::in(array_column(Catalog::paymentMethods(), 'key'))],
+            'justification' => 'nullable|string|max:3000',
+            'payment_method' => ['nullable', Rule::in($keys(Catalog::paymentMethods(), $purchase?->payment_method))],
+            'return_method' => ['nullable', Rule::in($keys(Catalog::returnMethods(), $purchase?->return_method))],
             'notes' => 'nullable|string|max:3000',
             'over_limit_reason' => 'nullable|string|max:1000',
             'document_type' => ['required', Rule::in(PurchaseRequest::DOCUMENT_TYPES)],
+            'extra' => 'nullable|array',
             'lines' => 'nullable|array|max:100',
             'lines.*.description' => 'nullable|string|max:255',
             'lines.*.product_code' => 'nullable|string|max:80',
@@ -264,7 +288,16 @@ class RequestController extends Controller
             'lines.*.unit_price' => 'nullable|string|max:20',
             'lines.*.monthly_consumption' => 'nullable|string|max:80',
             'lines.*.vat_rate' => ['nullable', Rule::in(Catalog::vatRates())],
-        ], ['department_id.required' => __('ui.request.no_department')]);
+        ], ['department_id.required' => __('ui.request.no_department')], [
+            'supplier' => $label('supplier'), 'needed_by' => $label('needed_by'),
+        ]);
+        $data['type'] = $type;
+        // A field that is switched off is not taken from the browser.
+        foreach (['category', 'needed_by', 'payment_method', 'return_method', 'notes'] as $key) {
+            $data[$key] = in_array($key, $on, true) ? ($data[$key] ?? null) : null;
+        }
+        $data['justification'] = in_array('justification', $on, true) ? (string) ($data['justification'] ?? '') : '';
+        $data['extra'] = $this->extra($request, $type) ?: null;
 
         $lines = [];
         foreach ((array) ($data['lines'] ?? []) as $i => $line) {
@@ -277,9 +310,11 @@ class RequestController extends Controller
                 throw ValidationException::withMessages(['lines' => __('ui.request.bad_line', ['n' => count($lines) + 1])]);
             }
             $lines[] = [
-                'description' => $line['description'], 'product_code' => $line['product_code'] ?? null,
+                'description' => $line['description'],
+                'product_code' => $definition['columns']['product_code'] ? ($line['product_code'] ?? null) : null,
                 'quantity' => $quantity, 'unit_price' => $price,
-                'monthly_consumption' => $line['monthly_consumption'] ?? null, 'vat_rate' => $line['vat_rate'] ?? null,
+                'monthly_consumption' => $definition['columns']['monthly_consumption'] ? ($line['monthly_consumption'] ?? null) : null,
+                'vat_rate' => $line['vat_rate'] ?? null,
             ];
         }
         unset($data['lines']);
@@ -308,5 +343,54 @@ class RequestController extends Controller
         }
 
         return redirect()->route('requests.show', $saved)->with('status', __('ui.request.draft_saved'));
+    }
+
+    /** The company's own fields, each stored with its label and readable value. */
+    private function extra(Request $request, string $type): array
+    {
+        $rules = [];
+        $names = [];
+        $fields = Forms::custom($type);
+        foreach ($fields as $f) {
+            $name = 'extra.'.$f['key'];
+            $names[$name] = loc($f['label']);
+            $rules[$name] = match ($f['type']) {
+                'textarea' => 'nullable|string|max:3000',
+                'date' => 'nullable|date',
+                'checkbox' => 'nullable|boolean',
+                'number' => ['nullable', 'string', 'max:20', fn ($a, $v, $fail) => Money::parse($v, 3) === null ? $fail(__('ui.request.bad_number', ['field' => loc($f['label'])])) : null],
+                'select' => ['nullable', Rule::in(array_keys($this->optionNames($f)))],
+                default => 'nullable|string|max:255',
+            };
+        }
+        $request->validate($rules, [], $names);
+
+        $extra = [];
+        foreach ($fields as $f) {
+            $value = $request->input('extra.'.$f['key']);
+            if (blank($value) || ($f['type'] === 'checkbox' && ! filter_var($value, FILTER_VALIDATE_BOOLEAN))) {
+                continue;
+            }
+            $value = (string) $value;
+            $text = match ($f['type']) {
+                'checkbox' => ['el' => 'Ναι', 'en' => 'Yes'],
+                'date' => date('d/m/Y', strtotime($value)),
+                'select' => $this->optionNames($f)[$value] ?? $value,
+                default => $value,
+            };
+            $extra[] = ['key' => $f['key'], 'label' => $f['label'], 'type' => $f['type'], 'value' => $value, 'text' => $text];
+        }
+
+        return $extra;
+    }
+
+    /** @return array<int|string, mixed> value => name, for a drop-down field */
+    private function optionNames(array $field): array
+    {
+        if ($field['source'] === 'departments') {
+            return Department::orderBy('sort_order')->get()->mapWithKeys(fn (Department $d) => [$d->id => $d->name])->all();
+        }
+
+        return array_column($field['options'], 'name', 'key');
     }
 }

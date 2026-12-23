@@ -54,11 +54,13 @@ return [
     ],
     'home' => [
         'hello' => 'Hello, :name',
-        'lead' => 'What waits for you, and where your own requests are.',
+        'lead' => 'What would you like to do?',
         'waiting' => 'Waiting for your signature',
         'todo' => 'To carry out',
         'mine' => 'My requests',
         'none' => 'You have not made any requests yet.',
+        'confirm' => 'Signed and back to you',
+        'confirm_lead' => 'Open each one and confirm when the money reaches you.',
     ],
     'departments' => [
         'title' => 'Departments',
@@ -99,18 +101,9 @@ return [
         'received' => 'Received',
         'closed' => 'Closed',
         'paid' => 'Paid back',
+        'confirmed' => 'Money received',
     ],
     'request' => [
-        'new_purchase' => 'New purchase request',
-        'new_reimbursement' => 'I paid for something',
-        'form_title' => [
-            'purchase' => 'Purchase request',
-            'reimbursement' => 'Expense reimbursement',
-        ],
-        'form_lead' => [
-            'purchase' => 'Get it approved before anything is bought.',
-            'reimbursement' => 'For something you already paid yourself. Attach the receipt or invoice.',
-        ],
         'draft_code' => 'Draft #:id',
         'fields' => [
             'number' => 'Expense no.',
@@ -120,15 +113,14 @@ return [
             'department' => 'Department',
             'category' => 'Category',
             'supplier' => 'Supplier',
-            'shop' => 'Where you bought it',
             'needed_by' => 'Desired delivery date',
-            'bought_on' => 'Date of purchase',
             'justification' => 'Why it is needed',
             'payment_method' => 'Agreed payment method',
             'notes' => 'Notes',
             'document_type' => 'Document that comes with it',
             'over_limit_reason' => 'Reason for exceeding the limit',
             'submitted' => 'Submitted',
+            'return_method' => 'Return method',
         ],
         'totals' => [
             'net' => 'Net',
@@ -164,6 +156,7 @@ return [
             'received' => 'Mark as received',
             'closed' => 'Close (invoice attached)',
             'paid' => 'Mark as paid back',
+            'confirmed' => 'I received the money',
         ],
         'note' => 'Note (optional)',
         'cancel_request' => 'Cancel request',
@@ -180,7 +173,6 @@ return [
         'none_found' => 'No request matches.',
         'no_department' => 'You are not in a department yet. Ask the administrator.',
         'no_lines' => 'Add at least one item with a price.',
-        'no_category' => 'Choose a category.',
         'receipt_needed' => 'Attach the receipt or invoice.',
         'quote_needed' => 'This category needs a quote. Attach it.',
         'invoice_needed' => 'Attach the invoice or receipt before closing.',
@@ -189,6 +181,9 @@ return [
         'no_approver' => 'Nobody can sign the step ":step" yet. Ask the administrator.',
         'nobody_else' => 'Nobody but you could sign this request. Ask the administrator.',
         'moved_on' => 'The request has changed in the meantime. Look at it again.',
+        'required_field' => 'Fill in ":field".',
+        'bad_number' => '":field" must be a number.',
+        'back_to_you' => 'Everyone has signed. Confirm below once you have the money.',
     ],
     'lines' => [
         'title' => 'Items',
@@ -244,16 +239,16 @@ return [
         'account_code' => 'Account code',
         'approved_on' => 'Approved',
         'finished_on' => 'Finished',
+        'extra' => 'Extra fields',
+        'field' => 'Field',
+        'value' => 'Value',
     ],
     'pdf' => [
-        'title' => [
-            'purchase' => 'Material order request',
-            'reimbursement' => 'Expense reimbursement request',
-        ],
         'expense_no' => 'Expense no.',
         'request_date' => 'Request date',
         'grand_total' => 'Grand total',
         'state' => 'Status: :status. Signed electronically in the application. Printed :date.',
+        'money_back' => 'Money received',
     ],
     'profile' => [
         'substitute' => 'Substitute while I am away',
@@ -299,6 +294,7 @@ return [
         'received' => ':code (:supplier) has been received.',
         'closed' => ':code (:supplier) is closed.',
         'paid' => 'The amount of :code (:supplier) has been paid back.',
+        'approved_back' => ':code (:supplier) is signed and back with you. Confirm when you receive the money.',
     ],
     'mail' => [
         'automatic' => 'Automatic message from :product, :company. Please do not reply.',
@@ -332,6 +328,28 @@ return [
             'received' => 'Received',
             'closed' => 'Closed',
             'paid' => 'Paid back',
+            'approved_back' => 'Approved',
         ],
+    ],
+    'cards' => [
+        'you' => 'You',
+        'back_to_you' => 'Back to you',
+        'start' => [
+            'purchase' => 'New purchase request',
+            'reimbursement' => 'Claim my money back',
+        ],
+    ],
+    'sections' => [
+        'receipt' => 'Your receipt or invoice',
+        'details' => [
+            'purchase' => 'What you need and why',
+            'reimbursement' => 'About the purchase',
+        ],
+        'items' => [
+            'purchase' => 'Items to order',
+            'reimbursement' => 'What you paid for',
+        ],
+        'payment' => 'Payment and quote',
+        'return' => 'How you get your money back',
     ],
 ];

@@ -1,10 +1,13 @@
 import Alpine from 'alpinejs';
 import collapse from '@alpinejs/collapse';
+import { formEditor, listEditor } from './list-editor';
 import requestForm from './request-form';
 import { send } from './http';
 
 Alpine.plugin(collapse);
 Alpine.data('requestForm', requestForm);
+Alpine.data('formEditor', formEditor);
+Alpine.data('listEditor', listEditor);
 
 Alpine.data('toast', () => ({
     open: false,

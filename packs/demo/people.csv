@@ -6,5 +6,6 @@ name,email,role,departments,job_title,password
 Σοφία Δημητρίου,procurement@helios-foods.example,member,procurement*,Buyer,password
 Κώστας Αλεξίου,logistics@helios-foods.example,member,logistics*,Logistics Coordinator,password
 Ελένη Καραγιάννη,director@helios-foods.example,member,management*,Managing Director,password
+Ιωάννα Νικολάου,hr@helios-foods.example,member,hr*,HR Manager,password
 Πέτρος Ιωάννου,finance@helios-foods.example,finance,,Accountant,password
 Άννα Οικονόμου,auditor@helios-foods.example,auditor,,Internal Auditor,password

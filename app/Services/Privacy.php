@@ -94,7 +94,7 @@ class Privacy
             'account' => $user->only(['name', 'email', 'job_title', 'role', 'locale', 'theme', 'is_active', 'created_at', 'last_login_at']),
             'departments' => $user->departments()->get()->map(fn ($d) => ['name' => $d->label(), 'manager' => (bool) $d->pivot->is_lead])->all(),
             'requests' => PurchaseRequest::where('requester_id', $user->id)->with(['lines', 'documents'])->get()->map(fn ($r) => [
-                ...$r->only(['number', 'type', 'status', 'supplier', 'justification', 'notes', 'total_gross', 'created_at']),
+                ...$r->only(['number', 'type', 'status', 'supplier', 'justification', 'notes', 'return_method', 'extra', 'total_gross', 'created_at']),
                 'lines' => $r->lines->map->only(['description', 'product_code', 'quantity', 'unit_price'])->all(),
                 'documents' => $r->documents->map->only(['original_name', 'kind', 'created_at'])->all(),
             ])->all(),

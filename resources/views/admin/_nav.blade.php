@@ -3,6 +3,8 @@
     if (auth()->user()->isAdmin()) {
         $items[] = ['admin.users.index', 'users-round', 'users', ['admin.users.*']];
         $items[] = ['admin.departments.index', 'network', 'departments', ['admin.departments.*']];
+        $items[] = ['admin.forms.index', 'file-pen-line', 'forms', ['admin.forms.*']];
+        $items[] = ['admin.lists.edit', 'list', 'lists', ['admin.lists.*']];
     }
     $items[] = ['admin.audit', 'scroll-text', 'audit', ['admin.audit']];
     if (auth()->user()->isAdmin()) {

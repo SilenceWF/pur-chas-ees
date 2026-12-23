@@ -1,12 +1,42 @@
 <?php
 
 return [
+    'forms' => [
+        'title' => 'Forms and lists', 'lead' => 'What each form asks, what its drop-downs offer and who signs.',
+        'edit' => 'Edit form', 'edit_lead' => 'Changes apply to requests sent from now on. Those already sent keep their fields and signature steps.',
+        'saved' => 'The form was saved.', 'was_reset' => 'The form is back to the standard one.',
+        'texts' => 'Titles', 'form_title' => 'Title', 'summary' => 'Explanation on Home', 'pdf_title' => 'Title on the PDF',
+        'fields' => 'Fields', 'fields_lead' => 'Click a field to rename it. What the drop-downs offer is in :lists, and departments are in :departments.',
+        'new_field' => 'New field', 'own_field' => 'Yours', 'required' => 'Required', 'shown' => 'Shown', 'wide' => 'Full width',
+        'label' => 'Field name', 'hint' => 'Help text under the field', 'type' => 'Type',
+        'types' => ['text' => 'Text', 'textarea' => 'Long text', 'number' => 'Number', 'date' => 'Date', 'select' => 'Drop-down list', 'checkbox' => 'Yes / No'],
+        'any_department' => 'Offer every department', 'any_department_hint' => 'Otherwise people choose among their own. The manager of the chosen department signs.',
+        'own_options' => 'Your own options', 'from_departments' => 'The company\'s departments', 'add_option' => 'Add option', 'add_field' => 'Add field',
+        'columns' => 'Extra columns for items', 'up' => 'Up', 'down' => 'Down',
+        'chain' => 'Signatures', 'chain_lead' => 'In order. Nobody signs their own request.', 'add_step' => 'Add step',
+        'step_name' => 'Step name', 'who_signs' => 'Who signs', 'min_amount' => 'Only from amount',
+        'approvers' => ['department_lead' => 'The manager of the requester\'s department', 'lead_group' => 'A department\'s manager', 'department_group' => 'Any member of a department', 'lead' => 'The manager of :department', 'department' => 'Any member of :department'],
+        'handler' => ['purchase' => 'Department that orders', 'reimbursement' => 'Department that pays back'],
+        'handler_hint' => ['purchase' => 'Its members mark purchases as ordered and received.', 'reimbursement' => 'Its manager marks the money as paid. The requester and Finance can too.'],
+        'fallback' => 'If nobody else can sign', 'fallback_hint' => 'Used when the requester is the only possible signer of every step.',
+        'view_form' => 'View the form', 'reset' => 'Reset to standard', 'confirm_reset' => 'Lose every change to this form and its signature steps?',
+        'errors' => ['key' => 'Field :n is not valid.', 'label' => 'Field :n needs a name.', 'type' => 'Field ":field": unknown type.', 'options' => 'Field ":field": add at least one option.',
+            'step_name' => 'Step :n needs a name.', 'approver' => 'Step :n: the signer ":approver" does not exist.', 'amount' => 'Step :n: not a valid amount.', 'no_steps' => 'At least one signature step is needed.', 'handler' => 'Choose an existing department.'],
+    ],
+    'lists' => [
+        'title' => 'Lists', 'lead' => 'What the drop-downs offer. Anything a request already uses is switched off, not deleted. Departments are edited under :departments.',
+        'categories' => 'Categories', 'payment_methods' => 'Payment methods (purchases)', 'return_methods' => 'Return methods (reimbursements)',
+        'name' => 'Name', 'limit' => 'Limit per request', 'quote_required' => 'Needs a quote', 'active' => 'Active',
+        'vat_rates' => 'VAT rates (%)', 'vat_hint' => 'Separated by spaces. The first is the default.',
+        'errors' => ['name' => ':list, row :n needs a name.', 'limit' => '":name": the limit is not a valid amount.', 'vat' => 'Give rates from 0 to 100, e.g. 24 13 6 0.'],
+    ],
     'dashboard' => [
         'people' => 'active users', 'spend' => 'Approved this year by department', 'manager' => 'Manager', 'count' => 'Requests',
         'no_manager' => 'Department ":department" has no manager: its members cannot submit.',
+        'no_lead_step' => 'Nobody can sign the step ":step": department ":department" has no manager.',
         'empty_step' => 'Nobody can sign the step ":step": add people to its department.',
     ],
-    'nav' => ['dashboard' => 'Overview', 'users' => 'Users', 'departments' => 'Departments', 'audit' => 'Audit log', 'settings' => 'Settings'],
+    'nav' => ['dashboard' => 'Overview', 'users' => 'Users', 'departments' => 'Departments', 'forms' => 'Forms', 'lists' => 'Lists', 'audit' => 'Audit log', 'settings' => 'Settings'],
     'users' => [
         'title' => 'Users', 'lead' => 'Who has access, with which role, and which departments they belong to.',
         'new' => 'New user', 'search' => 'Name or email', 'name' => 'Full name', 'role' => 'Role', 'job_title' => 'Job title',
@@ -21,7 +51,7 @@ return [
         ],
     ],
     'departments' => [
-        'title' => 'Departments', 'lead' => 'The company\'s teams. A department\'s "Lead" is its manager and signs its requests first. Members of Procurement and Management sign those steps.',
+        'title' => 'Departments', 'lead' => 'The company\'s teams. A department\'s "Lead" is its manager and signs its requests first. Purchases are then signed by Procurement and Management, reimbursements by the manager of HR.',
         'new' => 'New department', 'name_el' => 'Name (Greek)', 'name_en' => 'Name (English)', 'key' => 'Key', 'key_hint' => 'Latin letters, e.g. rnd. Filled in automatically if left empty.',
         'notify_email' => 'Team email', 'notify_hint' => 'Optional.',
         'confirm_delete' => 'Delete this department? Approval steps that need it will have nobody to sign.',
@@ -129,7 +159,7 @@ return [
     ],
     'settings' => [
         'pack' => 'Company pack', 'pack_current' => 'Installed',
-        'pack_lead' => 'Upload a new version (.zip) to update the look, departments and people. Requests are not affected.',
+        'pack_lead' => 'Upload a new version (.zip) to update the look, departments and people. Requests, and what you changed under Forms and Lists, are not affected.',
         'integrity' => 'Audit log integrity', 'integrity_lead' => 'Checks that no entry has been altered (SHA-256 chain).',
         'integrity_ok' => 'The chain is intact.',
         'integrity_broken' => 'The chain breaks at entry #:id. Inform the security officer immediately.',
