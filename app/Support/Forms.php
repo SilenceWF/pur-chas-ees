@@ -28,7 +28,7 @@ class Forms
             'key' => $key, 'type' => $kind, 'builtin' => true, 'label' => ['el' => $el, 'en' => $en], 'hint' => [],
             'enabled' => true, 'required' => $required, 'wide' => $wide,
         ];
-        $department = $field('department', 'select', 'Τμήμα', 'Department', true) + ['own_only' => false];
+        $department = $field('department', 'select', 'Τμήμα', 'Department', true);
         $category = $field('category', 'select', 'Κατηγορία', 'Category', true);
         $notes = $field('notes', 'textarea', 'Παρατηρήσεις', 'Notes', false, true);
 
@@ -156,9 +156,6 @@ class Forms
                 'required' => $locked || filter_var($raw['required'] ?? false, FILTER_VALIDATE_BOOLEAN),
                 'wide' => filter_var($raw['wide'] ?? ($builtin['wide'] ?? false), FILTER_VALIDATE_BOOLEAN),
             ];
-            if ($key === 'department') {
-                $field['own_only'] = filter_var($raw['own_only'] ?? false, FILTER_VALIDATE_BOOLEAN);
-            }
             if (! $builtin) {
                 if (! in_array($field['type'], self::FIELD_TYPES, true)) {
                     $errors[] = __('admin.forms.errors.type', ['field' => loc($field['label'])]);

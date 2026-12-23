@@ -19,20 +19,25 @@
         <label class="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" name="{{ $name }}" value="1" class="size-5 accent-[var(--brand)]" @checked($value)>{{ $label }}</label>
         @if (loc($field['hint']))<span class="hint">{{ loc($field['hint']) }}</span>@endif
     </div>
+@elseif ($key === 'department' && $departments->count() === 1)
+    {{-- Filled in from the person's profile and locked. A disabled box sends nothing, hence the hidden value. --}}
+    <label @class(['sm:col-span-2' => $field['wide']])>
+        <span class="label">{{ loc($field['label']) }}</span>
+        <input type="hidden" name="department_id" value="{{ $departments->first()->id }}">
+        <span class="relative block">
+            <input class="field cursor-not-allowed !bg-soft !text-muted pe-11" value="{{ $departments->first()->label() }}" disabled>
+            <span class="pointer-events-none absolute inset-y-0 end-4 flex items-center text-muted">{!! icon_svg('lock', 'size-4') !!}</span>
+        </span>
+        @if (loc($field['hint']))<span class="hint">{{ loc($field['hint']) }}</span>@endif
+    </label>
 @else
     <label @class(['sm:col-span-2' => $field['wide']])>
         <span class="label">{{ $label }}</span>
         @if ($key === 'department')
-            @php
-                $mine = auth()->user()->departments()->pluck('departments.id')->all();
-                $others = $departments->pluck('id')->diff($mine)->isNotEmpty();
-            @endphp
+            {{-- Only someone in several departments has a choice to make: among their own. --}}
             <select class="field" name="department_id" required>
-                @foreach ($departments as $d)<option value="{{ $d->id }}" @selected((int) $value === $d->id)>{{ $d->label() }}@if ($others && in_array($d->id, $mine)) ({{ __('ui.request.yours') }})@endif</option>@endforeach
+                @foreach ($departments as $d)<option value="{{ $d->id }}" @selected((int) $value === $d->id)>{{ $d->label() }}</option>@endforeach
             </select>
-            @if ($others && collect(app(\App\Services\Flow::class)->steps($r->type))->contains('approver', 'department_lead'))
-                <span class="hint">{{ __('ui.request.department_hint') }}</span>
-            @endif
         @elseif ($key === 'category')
             <select class="field" name="category" @required($required && Catalog::choices(Catalog::categories()))>
                 <option value="">—</option>

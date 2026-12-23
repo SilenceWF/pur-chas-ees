@@ -30,7 +30,7 @@
     </div>
 </header>
 
-@if (auth()->user()->departments()->doesntExist())
+@if ($departments->isEmpty())
     <p class="card mt-6 font-semibold text-bad">{{ __('ui.request.no_department') }}</p>
 @else
 <form method="POST" enctype="multipart/form-data" action="{{ $r->exists ? route('requests.update', $r) : route('requests.store') }}" x-data="requestForm(@js($config))" class="mt-6 grid gap-6">

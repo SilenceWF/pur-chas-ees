@@ -100,6 +100,22 @@ class RequestPagesTest extends TestCase
         $this->assertSame(0, $r->documents()->count());
     }
 
+    public function test_the_department_is_filled_in_and_locked(): void
+    {
+        $operator = $this->person('operator');
+        $select = '<select class="field" name="department_id"';
+        $this->actingAs($operator)->get('/requests/new')->assertDontSee($select, false)
+            ->assertSee('<input type="hidden" name="department_id" value="'.$this->department('production')->id.'">', false);
+        // Locked on the screen, and not accepted from a doctored request either.
+        $this->actingAs($operator)->post('/requests', $this->form(['department_id' => $this->department('logistics')->id]))
+            ->assertSessionHasErrors('department_id');
+
+        // Two departments: which manager signs has to be said, among their own only.
+        $operator->departments()->attach($this->department('logistics'));
+        $this->actingAs($operator)->get('/requests/new')->assertSee($select, false)
+            ->assertDontSee('<option value="'.$this->department('it')->id.'"', false);
+    }
+
     public function test_the_category_limit_asks_for_a_reason(): void
     {
         $form = $this->form(['category' => 'office']);

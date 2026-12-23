@@ -21,7 +21,6 @@ export const formEditor = (state) => {
         enabled: flag(f.enabled, true),
         required: flag(f.required),
         wide: flag(f.wide),
-        own_only: flag(f.own_only),
         source: f.source ?? 'options',
         options: Object.values(f.options ?? {}).map((o) => tag({ key: o.key ?? '', name: texts(o.name) })),
         open: false,

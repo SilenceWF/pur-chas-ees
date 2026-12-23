@@ -54,13 +54,7 @@
                             <label class="flex min-h-11 items-center gap-2 font-semibold"><input type="checkbox" class="size-4 accent-[var(--brand)]" x-model="f.required" :disabled="@js(\App\Support\Forms::LOCKED).includes(f.key)">{{ __('admin.forms.required') }}</label>
                             <label class="flex min-h-11 items-center gap-2 font-semibold"><input type="checkbox" class="size-4 accent-[var(--brand)]" x-model="f.wide">{{ __('admin.forms.wide') }}</label>
                         </div>
-                        <template x-if="f.key === 'department'">
-                            <div>
-                                <input type="hidden" :name="`fields[${i}][own_only]`" :value="f.own_only ? 1 : 0">
-                                <label class="flex items-center gap-2 font-semibold"><input type="checkbox" class="size-4 accent-[var(--brand)]" x-model="f.own_only">{{ __('admin.forms.own_departments') }}</label>
-                                <span class="hint">{{ __('admin.forms.own_departments_hint') }}</span>
-                            </div>
-                        </template>
+                        <p class="hint" x-show="f.key === 'department'">{{ __('admin.forms.department_locked') }}</p>
                         <div x-show="!f.builtin && f.type === 'select'" class="rounded-xl bg-soft p-3">
                             <fieldset class="flex flex-wrap gap-4 font-semibold">
                                 <label class="flex items-center gap-2"><input type="radio" value="options" x-model="f.source" :name="`fields[${i}][source]`" class="accent-[var(--brand)]">{{ __('admin.forms.own_options') }}</label>

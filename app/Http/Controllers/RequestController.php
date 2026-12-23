@@ -246,17 +246,9 @@ class RequestController extends Controller
         return view('requests.form', [
             'r' => $purchase->loadMissing(['lines', 'documents']),
             'definition' => $definition,
-            'departments' => $this->departmentChoices($request, $definition),
+            'departments' => $request->user()->departments()->get(),
             'suppliers' => PurchaseRequest::query()->visibleTo($request->user())->distinct()->orderBy('supplier')->limit(200)->pluck('supplier'),
         ]);
-    }
-
-    /** Every department, the person's own preselected; only their own when the form says so. */
-    private function departmentChoices(Request $request, array $definition)
-    {
-        $ownOnly = collect($definition['fields'])->firstWhere('key', 'department')['own_only'] ?? false;
-
-        return $ownOnly ? $request->user()->departments()->get() : Department::orderBy('sort_order')->get();
     }
 
     private function persist(Request $request, ?PurchaseRequest $purchase)
@@ -270,7 +262,7 @@ class RequestController extends Controller
         $label = fn (string $key) => Forms::label($type, $key);
 
         $data = $request->validate([
-            'department_id' => ['required', Rule::in($this->departmentChoices($request, $definition)->pluck('id')->all())],
+            'department_id' => ['required', Rule::in($request->user()->departments()->pluck('departments.id')->all())],
             'category' => ['nullable', Rule::in($keys(Catalog::categories(), $purchase?->category))],
             'supplier' => 'required|string|max:160',
             'needed_by' => 'nullable|date',

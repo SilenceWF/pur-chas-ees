@@ -14,8 +14,8 @@ use Illuminate\Validation\ValidationException;
  * Who signs a request. Each kind of request has its own steps (Admin → Forms, or flow.yaml).
  * Nobody signs their own.
  *
- * An approver is "department_lead" (the requester's own manager), "lead:<key>" (the manager of
- * that department) or "department:<key>" (any one member of it).
+ * An approver is "department_lead" (the manager of the request's department), "lead:<key>"
+ * (the manager of that department) or "department:<key>" (any one member of it).
  */
 class Flow
 {
@@ -69,12 +69,6 @@ class Flow
             if (isset($step['min_amount']) && $request->total_gross < $step['min_amount']) {
                 continue;
             }
-            // "My manager" is settled now: the request may be for another department, the signer is not.
-            if ($step['approver'] === 'department_lead') {
-                $own = $this->signingDepartment($request)
-                    ?? throw ValidationException::withMessages(['flow' => __('ui.request.no_department')]);
-                $step['approver'] = 'lead:'.$own->key;
-            }
             $people = $this->holders($step['approver'], $request);
             if ($people->isEmpty()) {
                 throw ValidationException::withMessages(['flow' => __('ui.request.no_approver', ['step' => loc($step['name'])])]);
@@ -95,22 +89,11 @@ class Flow
         return $plan;
     }
 
-    /**
-     * Whose manager signs: one of the requester's own departments, whichever one the request is
-     * for. The chosen one if they belong to it, else their first.
-     */
-    private function signingDepartment(PurchaseRequest $request): ?Department
-    {
-        $own = $request->requester->departments()->get();
-
-        return $own->firstWhere('id', $request->department_id) ?? $own->first();
-    }
-
     /** The people a step names, requester included. */
     private function holders(string $approver, PurchaseRequest $request): Collection
     {
         [$kind, $key] = array_pad(explode(':', $approver, 2), 2, null);
-        $department = $kind === 'department_lead' ? $this->signingDepartment($request) : Department::where('key', $key)->first();
+        $department = $kind === 'department_lead' ? $request->department : Department::where('key', $key)->first();
         if (! $department) {
             return collect();
         }
