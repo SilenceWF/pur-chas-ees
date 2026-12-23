@@ -184,6 +184,8 @@ return [
         'required_field' => 'Fill in ":field".',
         'bad_number' => '":field" must be a number.',
         'back_to_you' => 'Everyone has signed. Confirm below once you have the money.',
+        'yours' => 'yours',
+        'department_hint' => 'Your own manager signs, whichever department you choose.',
     ],
     'lines' => [
         'title' => 'Items',

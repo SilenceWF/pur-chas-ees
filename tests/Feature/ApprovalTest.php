@@ -76,6 +76,20 @@ class ApprovalTest extends TestCase
         app(Requests::class)->approve($r, $this->person('production'), 'manager', 1);
     }
 
+    public function test_the_requesters_own_manager_signs_whichever_department_is_chosen(): void
+    {
+        $r = $this->draft(data: ['department_id' => $this->department('logistics')->id]);
+        app(Requests::class)->submit($r, $this->person('operator'));
+
+        $this->assertSame('lead:production', $r->current_approver);
+        $this->assertSame($this->department('logistics')->id, $r->department_id);
+        $this->assertFalse(app(Flow::class)->canDecide($r, $this->person('logistics')));
+        // It is on the list of the manager who has to sign, not only reachable by its address.
+        $this->actingAs($this->person('production'))->get('/')->assertSee($r->number);
+        $this->sign($r, 'production');
+        $this->assertSame('procurement', $r->current_step);
+    }
+
     public function test_nobody_signs_their_own_request(): void
     {
         $r = $this->submitted('production');

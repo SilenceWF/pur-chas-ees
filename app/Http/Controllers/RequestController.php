@@ -251,12 +251,12 @@ class RequestController extends Controller
         ]);
     }
 
-    /** The person's own departments, or all of them when the form allows it. */
+    /** Every department, the person's own preselected; only their own when the form says so. */
     private function departmentChoices(Request $request, array $definition)
     {
-        $any = collect($definition['fields'])->firstWhere('key', 'department')['any'] ?? false;
+        $ownOnly = collect($definition['fields'])->firstWhere('key', 'department')['own_only'] ?? false;
 
-        return $any ? Department::orderBy('sort_order')->get() : $request->user()->departments()->get();
+        return $ownOnly ? $request->user()->departments()->get() : Department::orderBy('sort_order')->get();
     }
 
     private function persist(Request $request, ?PurchaseRequest $purchase)

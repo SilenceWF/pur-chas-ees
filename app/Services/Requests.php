@@ -188,8 +188,8 @@ class Requests
         $errors = [];
         $definition = Forms::get($r->type);
         $fields = array_column($definition['fields'], null, 'key');
-        $anyDepartment = $fields['department']['any'] ?? false;
-        if (! $r->department_id || (! $anyDepartment && ! $r->requester->departments()->whereKey($r->department_id)->exists())) {
+        $ownOnly = $fields['department']['own_only'] ?? false;
+        if (! $r->department_id || ($ownOnly && ! $r->requester->departments()->whereKey($r->department_id)->exists())) {
             $errors['department_id'] = __('ui.request.no_department');
         }
         if ($r->lines()->doesntExist() || $r->total_gross <= 0) {

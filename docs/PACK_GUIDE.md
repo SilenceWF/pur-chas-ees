@@ -58,7 +58,7 @@ payout_department: hr
 fallback: "department:management"
 ```
 
-- `approver`: `department_lead` (the lead of the request's department), `lead:<key>` (the lead of that department) or
+- `approver`: `department_lead` (the lead of the requester's own department), `lead:<key>` (the lead of that department) or
   `department:<key>` (any one member).
 - A step may apply only to some requests: `categories: [it]`, `min_amount: 1000`.
 - A step whose only possible signer is the requester is skipped and shown as such. If that leaves no step, `fallback`
@@ -85,8 +85,9 @@ reimbursement:
 ```
 
 Standard fields: `department`, `category`, `supplier`, `needed_by`, `justification`, `notes`, `payment_method`
-(purchase), `return_method` (reimbursement). `department` and `supplier` cannot be switched off. With
-`any: true`, `department` offers every department, not only the person's own. Field types: `text`, `textarea`,
+(purchase), `return_method` (reimbursement). `department` and `supplier` cannot be switched off. `department` offers
+every department with the person's own preselected (`own_only: true` offers only theirs); the requester's own manager
+signs whichever is chosen. Field types: `text`, `textarea`,
 `number`, `date`, `select` (with `options`, or `source: departments`), `checkbox`.
 
 ## people.csv

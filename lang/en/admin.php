@@ -10,7 +10,7 @@ return [
         'new_field' => 'New field', 'own_field' => 'Yours', 'required' => 'Required', 'shown' => 'Shown', 'wide' => 'Full width',
         'label' => 'Field name', 'hint' => 'Help text under the field', 'type' => 'Type',
         'types' => ['text' => 'Text', 'textarea' => 'Long text', 'number' => 'Number', 'date' => 'Date', 'select' => 'Drop-down list', 'checkbox' => 'Yes / No'],
-        'any_department' => 'Offer every department', 'any_department_hint' => 'Otherwise people choose among their own. The manager of the chosen department signs.',
+        'own_departments' => 'Only the person\'s own departments', 'own_departments_hint' => 'Otherwise every department is offered, with their own preselected. Their own manager signs either way.',
         'own_options' => 'Your own options', 'from_departments' => 'The company\'s departments', 'add_option' => 'Add option', 'add_field' => 'Add field',
         'columns' => 'Extra columns for items', 'up' => 'Up', 'down' => 'Down',
         'chain' => 'Signatures', 'chain_lead' => 'In order. Nobody signs their own request.', 'add_step' => 'Add step',

@@ -122,16 +122,16 @@ class FormEditorTest extends TestCase
         $this->assertSame(['manager', 'hr'], array_column(app(Flow::class)->steps('reimbursement'), 'key'));
     }
 
-    public function test_the_department_list_can_offer_every_department(): void
+    public function test_the_department_list_can_be_limited_to_the_persons_own(): void
     {
         $operator = $this->person('operator');
-        $this->actingAs($operator)->get('/requests/new')->assertDontSee('Logistics</option>', false);
+        $this->actingAs($operator)->get('/requests/new')->assertSee('Logistics</option>', false);
 
         $input = $this->editor();
-        $input['fields'][0]['any'] = '1';
+        $input['fields'][0]['own_only'] = '1';
         $this->actingAs($this->person('admin'))->put('/admin/forms/purchase', $input)->assertSessionHasNoErrors();
         app(Settings::class)->flush();
 
-        $this->actingAs($operator)->get('/requests/new')->assertSee('Logistics</option>', false);
+        $this->actingAs($operator)->get('/requests/new')->assertDontSee('Logistics</option>', false);
     }
 }

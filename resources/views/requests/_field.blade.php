@@ -23,9 +23,16 @@
     <label @class(['sm:col-span-2' => $field['wide']])>
         <span class="label">{{ $label }}</span>
         @if ($key === 'department')
+            @php
+                $mine = auth()->user()->departments()->pluck('departments.id')->all();
+                $others = $departments->pluck('id')->diff($mine)->isNotEmpty();
+            @endphp
             <select class="field" name="department_id" required>
-                @foreach ($departments as $d)<option value="{{ $d->id }}" @selected((int) $value === $d->id)>{{ $d->label() }}</option>@endforeach
+                @foreach ($departments as $d)<option value="{{ $d->id }}" @selected((int) $value === $d->id)>{{ $d->label() }}@if ($others && in_array($d->id, $mine)) ({{ __('ui.request.yours') }})@endif</option>@endforeach
             </select>
+            @if ($others && collect(app(\App\Services\Flow::class)->steps($r->type))->contains('approver', 'department_lead'))
+                <span class="hint">{{ __('ui.request.department_hint') }}</span>
+            @endif
         @elseif ($key === 'category')
             <select class="field" name="category" @required($required && Catalog::choices(Catalog::categories()))>
                 <option value="">—</option>

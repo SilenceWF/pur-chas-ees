@@ -56,9 +56,9 @@
                         </div>
                         <template x-if="f.key === 'department'">
                             <div>
-                                <input type="hidden" :name="`fields[${i}][any]`" :value="f.any ? 1 : 0">
-                                <label class="flex items-center gap-2 font-semibold"><input type="checkbox" class="size-4 accent-[var(--brand)]" x-model="f.any">{{ __('admin.forms.any_department') }}</label>
-                                <span class="hint">{{ __('admin.forms.any_department_hint') }}</span>
+                                <input type="hidden" :name="`fields[${i}][own_only]`" :value="f.own_only ? 1 : 0">
+                                <label class="flex items-center gap-2 font-semibold"><input type="checkbox" class="size-4 accent-[var(--brand)]" x-model="f.own_only">{{ __('admin.forms.own_departments') }}</label>
+                                <span class="hint">{{ __('admin.forms.own_departments_hint') }}</span>
                             </div>
                         </template>
                         <div x-show="!f.builtin && f.type === 'select'" class="rounded-xl bg-soft p-3">
