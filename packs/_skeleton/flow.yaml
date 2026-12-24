@@ -1,0 +1,15 @@
+# Who signs, in order, for each kind of request. approver:
+#   department_lead      the manager of the requester's department
+#   lead:<key>           the manager of that department
+#   department:<key>     any one member of that department
+# A step can apply only to some requests: categories, min_amount.
+purchase:
+  - { key: manager, name: { el: "Προϊστάμενος Τμήματος", en: "Department manager" }, approver: department_lead }
+  - { key: procurement, name: { el: "Προμήθειες", en: "Procurement" }, approver: "department:procurement" }
+  - { key: management, name: { el: "Διοίκηση", en: "Management" }, approver: "department:management" }
+reimbursement:
+  - { key: manager, name: { el: "Προϊστάμενος Τμήματος", en: "Department manager" }, approver: department_lead }
+  - { key: hr, name: { el: "Διευθυντής HR", en: "HR Manager" }, approver: "lead:hr" }
+ordering_department: procurement   # marks purchases as ordered and received
+payout_department: hr              # its manager marks reimbursements as paid
+fallback: "department:management"  # signs when nobody else can (e.g. the HR manager's own claim)
