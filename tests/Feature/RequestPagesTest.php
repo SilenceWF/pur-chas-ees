@@ -137,4 +137,10 @@ class RequestPagesTest extends TestCase
         }
         $this->actingAs($this->person('operator'))->get('/me/data')->assertOk();
     }
+
+    /** The guest layout is dark, so text belongs on a card. Straight on the backdrop it cannot be read in the light theme. */
+    public function test_the_privacy_page_is_readable(): void
+    {
+        $this->get('/privacy')->assertOk()->assertSeeInOrder(['<div class="card', '<h1', __('ui.privacy.title')], false);
+    }
 }
