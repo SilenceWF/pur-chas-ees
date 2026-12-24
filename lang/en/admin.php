@@ -116,6 +116,23 @@ return [
         ],
         'missing' => 'The server is missing the PHP extension: :ext. Ask the server administrator to enable it and restart the web server. See Settings → System check.',
     ],
+    'import' => [
+        'title' => 'Import from Excel', 'file' => 'File',
+        'lead' => 'Add or update many users at once from Excel (.xlsx) or CSV. People are matched by email; departments are added, never removed. The file is checked first and you see what will change.',
+        'step_upload' => 'Upload a file', 'step_review' => 'Check and apply',
+        'column' => 'Column', 'meaning' => 'Contains',
+        'columns' => [
+            'name' => 'Full name (required)', 'email' => 'Work email, used to sign in (required)',
+            'role' => 'member, finance, auditor or admin (empty = member)', 'departments' => 'Department keys separated by ;  a trailing * marks the lead, e.g. quality;rnd*',
+            'job_title' => 'Job title (optional)',
+        ],
+        'template' => 'Template file', 'check' => 'Check file', 'nothing_yet' => 'Upload a file to see what will happen.',
+        'rows' => 'rows', 'new' => 'new', 'existing' => 'updated',
+        'fix_first' => 'Fix these in the file and upload it again:',
+        'apply' => 'Apply', 'apply_hint' => 'The import is recorded in the audit log.',
+        'unreadable' => 'The file cannot be read: :error',
+        'done' => 'Import finished: :created new, :updated updated.',
+    ],
     'entra' => [
         'title' => 'Microsoft 365 sync',
         'lead' => 'Every night the platform reads the Microsoft 365 users. New people go to a waiting list for approval, and people disabled there are deactivated here. Their history is kept.',
